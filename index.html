@@ -2555,12 +2555,13 @@ document.querySelectorAll(".ix").forEach((root) => root.addEventListener("click"
   pill.classList.add("emb"); pill.insertAdjacentHTML("afterbegin", `<a class="back" target="_top" href="${back}" aria-label="Back to portfolio">← <span>Portfolio</span></a><span class="div"></span>`);
 })();
 
-/* Smooth, weighted wheel scrolling. Touch, keyboard and the zoomable maps keep their own behaviour. */
+/* Smooth wheel scrolling, matched to the portfolio's Smooth Scroll (Lenis, intensity 12): each wheel move
+   restarts a 1.2 s glide that starts fast and settles slowly. Touch, keyboard and the zoomable maps are left alone. */
 (() => {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-  const EASE = 0.11;
-  let target = scrollY, cur = scrollY, raf = 0;
+  const DURATION = 1200;
+  const ease = (x) => Math.min(1, 1.001 - Math.pow(2, -10 * x));
+  let target = scrollY, cur = scrollY, from = scrollY, t0 = 0, raf = 0;
   const max = () => document.documentElement.scrollHeight - innerHeight;
   const stop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
   function canScroll(el) {
@@ -2570,10 +2571,11 @@ document.querySelectorAll(".ix").forEach((root) => root.addEventListener("click"
     }
     return false;
   }
-  function frame() {
-    const d = target - cur;
-    if (Math.abs(d) < 0.5) { cur = target; scrollTo({ top: cur, behavior: "instant" }); raf = 0; return; }
-    cur += d * EASE; scrollTo({ top: cur, behavior: "instant" }); raf = requestAnimationFrame(frame);
+  function frame(now) {
+    const p = Math.min(1, (now - t0) / DURATION);
+    cur = p >= 1 ? target : from + (target - from) * ease(p);
+    scrollTo({ top: cur, behavior: "instant" });
+    raf = p >= 1 ? 0 : requestAnimationFrame(frame);
   }
   addEventListener("wheel", (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey) return;
@@ -2581,8 +2583,9 @@ document.querySelectorAll(".ix").forEach((root) => root.addEventListener("click"
     if (canScroll(e.target)) return;
     e.preventDefault();
     if (!raf) target = cur = scrollY;
-    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
+    const unit = e.deltaMode === 1 ? 100 / 6 : e.deltaMode === 2 ? innerHeight : 1;
     target = Math.max(0, Math.min(max(), target + e.deltaY * unit));
+    from = cur; t0 = performance.now();
     if (!raf) raf = requestAnimationFrame(frame);
   }, { passive: false });
   ["mousedown", "keydown", "touchstart"].forEach((t) => addEventListener(t, stop, { passive: true }));
