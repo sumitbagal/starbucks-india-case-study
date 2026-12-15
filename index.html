@@ -1074,7 +1074,7 @@
   @media (max-width: 560px) { .pf-hint span { display: none; } }
   /* Shown only when the page is embedded in the portfolio site. */
   .pill .back { color: var(--ink); font-weight: 600; } .pill .back + .div { margin-left: 2px; }
-  @media (max-width: 560px) { .pill .back { padding: 6px 10px; } .pill .back span { display: none; } .pill .back + .div { display: block; margin: 0 2px; } }
+  @media (max-width: 560px) { .pill.emb a { padding: 6px 9px; } .pill .back { padding: 6px 8px; } .pill .back span { display: none; } .pill .back + .div { display: block; margin: 0 2px; } }
 </style>
 </head>
 <body>
@@ -2536,7 +2536,7 @@ document.querySelectorAll(".ix").forEach((root) => root.addEventListener("click"
   try { const u = new URL(new URLSearchParams(location.search).get("back") || ""); if (u.protocol === "https:" || u.protocol === "http:") back = u.origin + "/"; } catch (e) {}
   if (!back || window.top === window) return;
   const pill = document.getElementById("pill"); if (!pill) return;
-  pill.insertAdjacentHTML("afterbegin", `<a class="back" target="_top" href="${back}" aria-label="Back to portfolio">← <span>Portfolio</span></a><span class="div"></span>`);
+  pill.classList.add("emb"); pill.insertAdjacentHTML("afterbegin", `<a class="back" target="_top" href="${back}" aria-label="Back to portfolio">← <span>Portfolio</span></a><span class="div"></span>`);
 })();
 </script>
 </body>
