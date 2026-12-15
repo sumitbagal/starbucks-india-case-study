@@ -62,7 +62,13 @@
   .pill a:hover { color: var(--ink); }
   .pill .name { color: var(--green); font-weight: 600; }
   .pill .div { flex: none; width: 1px; height: 18px; background: var(--rule-2); margin: 0 6px; }
-  .pill a.on { background: var(--house); color: #fff; }
+  .pill a { position: relative; z-index: 1; }
+  .pill a:not(.on):not(.name):hover { background: var(--warm); }
+  .pill a:active { transform: scale(.97); }
+  .pill a.on { color: #fff; }
+  .pill:not(.js) a.on { background: var(--house); }
+  .pill .ind { position: absolute; top: 4px; left: 0; height: calc(100% - 8px); width: 0; border-radius: 999px; background: var(--house); opacity: 0; transition: transform .45s cubic-bezier(.22,1,.36,1), width .45s cubic-bezier(.22,1,.36,1), opacity .2s; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .pill .ind { transition: none; } .pill a:active { transform: none; } }
 
   /* ---------- Page grid ---------- */
   .grid { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: var(--gap); max-width: 1560px; margin: 0 auto; padding: 112px 32px 240px; }
@@ -84,7 +90,7 @@
   .rail .ss { font: var(--small); color: var(--ink-3); padding: 3px 0 3px 24px; transition: color .2s; }
   .rail .ss:hover { color: var(--ink-2); }
   .rail .ss { border-left: 2px solid transparent; margin-left: 12px; padding-left: 10px; }
-  .rail .ss.on { color: var(--green); font-weight: 600; border-left-color: var(--green); }
+  .rail .ss.on { color: var(--ink); font-weight: 600; }
 
   /* ---------- Rhythm ---------- */
   .sec { margin-top: 200px; scroll-margin-top: 96px; }
@@ -1906,7 +1912,17 @@
       const pill = document.getElementById("pill");
       if (on && pill.scrollWidth > pill.clientWidth) pill.scrollTo({ left: a.offsetLeft - 40, behavior: reduce ? "auto" : "smooth" });
     });
+    moveInd();
   }
+  function moveInd() {
+    const pill = document.getElementById("pill"); if (!pill) return;
+    let ind = pill.querySelector(".ind");
+    if (!ind) { ind = document.createElement("span"); ind.className = "ind"; pill.appendChild(ind); pill.classList.add("js"); }
+    const a = pill.querySelector("a.on");
+    if (!a) { ind.style.opacity = "0"; return; }
+    ind.style.width = a.offsetWidth + "px"; ind.style.transform = `translateX(${a.offsetLeft}px)`; ind.style.opacity = "1";
+  }
+  addEventListener("resize", moveInd); if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveInd);
   update();
 })();
 </script>
@@ -2537,6 +2553,40 @@ document.querySelectorAll(".ix").forEach((root) => root.addEventListener("click"
   if (!back || window.top === window) return;
   const pill = document.getElementById("pill"); if (!pill) return;
   pill.classList.add("emb"); pill.insertAdjacentHTML("afterbegin", `<a class="back" target="_top" href="${back}" aria-label="Back to portfolio">← <span>Portfolio</span></a><span class="div"></span>`);
+})();
+
+/* Smooth, weighted wheel scrolling. Touch, keyboard and the zoomable maps keep their own behaviour. */
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  const EASE = 0.11;
+  let target = scrollY, cur = scrollY, raf = 0;
+  const max = () => document.documentElement.scrollHeight - innerHeight;
+  const stop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
+  function canScroll(el) {
+    for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return true;
+    }
+    return false;
+  }
+  function frame() {
+    const d = target - cur;
+    if (Math.abs(d) < 0.5) { cur = target; scrollTo({ top: cur, behavior: "instant" }); raf = 0; return; }
+    cur += d * EASE; scrollTo({ top: cur, behavior: "instant" }); raf = requestAnimationFrame(frame);
+  }
+  addEventListener("wheel", (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey) return;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (canScroll(e.target)) return;
+    e.preventDefault();
+    if (!raf) target = cur = scrollY;
+    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
+    target = Math.max(0, Math.min(max(), target + e.deltaY * unit));
+    if (!raf) raf = requestAnimationFrame(frame);
+  }, { passive: false });
+  ["mousedown", "keydown", "touchstart"].forEach((t) => addEventListener(t, stop, { passive: true }));
+  document.addEventListener("click", stop, true);
 })();
 </script>
 </body>
